@@ -20,8 +20,9 @@ android {
     targetSdk = 36
     versionCode = 131
     versionName = "1.3.1"
-    resourceConfigurations += listOf("en")
-
+    ndk {
+      abiFilters += "arm64-v8a"
+    }
     vectorDrawables {
       useSupportLibrary = true
     }
@@ -68,7 +69,7 @@ android {
     abi {
       isEnable = true
       reset()
-      include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+      include("arm64-v8a")
       isUniversalApk = true
     }
   }
@@ -131,6 +132,7 @@ android {
   @Suppress("UnstableApiUsage")
   androidResources {
     generateLocaleConfig = true
+    localeFilters += "en"
   }
 }
 
@@ -181,12 +183,14 @@ dependencies {
   implementation(libs.androidx.ui)
   implementation(libs.androidx.ui.graphics)
   implementation(libs.androidx.material3.android)
-  implementation("com.google.android.material:material:1.13.0")
+  implementation("com.google.android.material:material:1.14.0")
   implementation(libs.androidx.compose.material)
   implementation(libs.androidx.ui.tooling.preview)
   debugImplementation(libs.androidx.ui.tooling)
   implementation(libs.bundles.compose.navigation3)
   implementation(libs.androidx.appcompat)
+  implementation(libs.androidx.core)
+  implementation(libs.androidx.lifecycle.runtime)
   implementation(libs.androidx.compose.constraintlayout)
   implementation("androidx.preference:preference-ktx:1.2.1")
   implementation("androidx.constraintlayout:constraintlayout:2.2.0")
@@ -211,6 +215,7 @@ dependencies {
 
   implementation(libs.kotlinx.immutable.collections)
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.kotlinx.coroutines.android)
   implementation(libs.okhttp)
 
   implementation(libs.truetype.parser)

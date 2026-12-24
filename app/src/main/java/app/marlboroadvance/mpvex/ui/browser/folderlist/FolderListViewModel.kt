@@ -227,6 +227,8 @@ class FolderListViewModel(
         val thresholdDays = appearancePreferences.unplayedOldVideoDays.get()
         val thresholdMillis = thresholdDays * 24 * 60 * 60 * 1000L
         val currentTime = System.currentTimeMillis()
+        val playbackStates = playbackStateRepository.getAllPlaybackStates()
+          .associateBy { it.mediaTitle }
 
         val foldersWithCounts = folders.map { folder ->
           try {
@@ -242,7 +244,9 @@ class FolderListViewModel(
 
               // Check if video has been played
               // A video is considered "played" if it has any playback state
-              val playbackState = playbackStateRepository.getVideoDataByTitle(MediaIdentifier.forLocalPath(video.path))
+              val playbackState =
+                playbackStates[MediaIdentifier.forLocalPath(video.path)]
+                  ?: playbackStates[video.displayName]
               val isUnplayed = playbackState == null
 
               isRecent && isUnplayed

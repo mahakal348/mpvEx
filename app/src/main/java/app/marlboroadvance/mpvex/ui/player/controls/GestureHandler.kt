@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import `is`.xyz.mpv.MPVLib
 import app.marlboroadvance.mpvex.preferences.AudioPreferences
 import app.marlboroadvance.mpvex.preferences.GesturePreferences
 import app.marlboroadvance.mpvex.preferences.PlayerPreferences
+import app.marlboroadvance.mpvex.preferences.SubtitlesPreferences
 import app.marlboroadvance.mpvex.preferences.preference.collectAsState
 import app.marlboroadvance.mpvex.presentation.components.LeftSideOvalShape
 import app.marlboroadvance.mpvex.presentation.components.RightSideOvalShape
@@ -83,6 +85,7 @@ fun GestureHandler(
   val playerPreferences = koinInject<PlayerPreferences>()
   val audioPreferences = koinInject<AudioPreferences>()
   val gesturePreferences = koinInject<GesturePreferences>()
+  val subtitlesPreferences = koinInject<SubtitlesPreferences>()
   val panelShown by viewModel.panelShown.collectAsState()
   val allowGesturesInPanels by playerPreferences.allowGesturesInPanels.collectAsState()
   val paused by MPVLib.propBoolean["pause"].collectAsState()
@@ -191,6 +194,10 @@ fun GestureHandler(
         if (isVerticalGestureActive) return@pointerInput
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false)
+          val edgeGuard = 32.dp.toPx()
+          if (down.position.x < edgeGuard || down.position.x > size.width - edgeGuard) {
+            return@awaitEachGesture
+          }
           val downPosition = down.position
           val downTime = System.currentTimeMillis()
 
@@ -333,6 +340,10 @@ fun GestureHandler(
 
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false)
+          val edgeGuard = 32.dp.toPx()
+          if (down.position.x < edgeGuard || down.position.x > size.width - edgeGuard) {
+            return@awaitEachGesture
+          }
           val startPosition = down.position
 
           // Reset long press tracking at the start of each gesture
@@ -806,6 +817,10 @@ fun GestureHandler(
 
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false)
+          val edgeGuard = 32.dp.toPx()
+          if (down.position.x < edgeGuard || down.position.x > size.width - edgeGuard) {
+            return@awaitEachGesture
+          }
           val startPosition = down.position
           val startTime = System.currentTimeMillis()
           
@@ -813,6 +828,7 @@ fun GestureHandler(
           var hasStartedSeeking = false
           var initialVideoPosition = 0f
           var wasPlayerAlreadyPaused = false
+          var finalSeekPosition: Int? = null
           // Use the sensitivity preference instead of hardcoded value
           val seekSensitivity = horizontalSwipeSensitivity
           
@@ -859,10 +875,11 @@ fun GestureHandler(
                     val targetPosition = (initialVideoPosition + seekAmount).coerceAtLeast(0f)
                     val maxDuration = duration?.toFloat() ?: 0f
                     val clampedPosition = targetPosition.coerceAtMost(maxDuration)
+                    finalSeekPosition = clampedPosition.toInt()
                     
                     // Use the same seeking mechanism as seekbar scrubbing
                     // This will update the seekbar position and provide live preview
-                    viewModel.seekTo(clampedPosition.toInt())
+                    viewModel.seekToForPreview(clampedPosition.toInt())
                     
                     // Format and display time position updates
                     val currentPos = clampedPosition.toInt()
@@ -900,6 +917,7 @@ fun GestureHandler(
 
           // Apply the final seek when gesture ends
           if (hasStartedSeeking) {
+            finalSeekPosition?.let(viewModel::seekTo)
             // Unpause if it wasn't paused before seeking
             if (!wasPlayerAlreadyPaused) {
               viewModel.unpause()
@@ -913,7 +931,21 @@ fun GestureHandler(
             }
           }
         }
-      },
+      }
+      .pointerInput(areControlsLocked, panelShown) {
+        if (areControlsLocked || panelShown != Panels.None) return@pointerInput
+        detectDragGestures(
+          onDrag = { change, _ ->
+            if (change.position.y < size.height * 0.72f) return@detectDragGestures
+            change.consume()
+            val subPos = ((change.position.y / size.height) * 100f)
+              .toInt()
+              .coerceIn(0, 100)
+            subtitlesPreferences.subPos.set(subPos)
+            MPVLib.setPropertyInt("sub-pos", subPos)
+          },
+        )
+      }
   )
 }
 

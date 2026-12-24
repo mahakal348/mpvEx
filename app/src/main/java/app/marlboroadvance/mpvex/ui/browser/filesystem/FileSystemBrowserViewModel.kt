@@ -430,11 +430,14 @@ class FileSystemBrowserViewModel(
       val playbackMap = mutableMapOf<Long, Float>()
 
       Log.d(TAG, "Loading playback info for ${videoFiles.size} videos")
+      val playbackStates = playbackStateRepository.getAllPlaybackStates()
+        .associateBy { it.mediaTitle }
 
       videoFiles.forEach { videoFile ->
         val video = videoFile.video
-        val playbackState = playbackStateRepository.getVideoDataByTitle(MediaIdentifier.forLocalPath(video.path))
-          ?: playbackStateRepository.getVideoDataByTitle(video.displayName)
+        val playbackState =
+          playbackStates[MediaIdentifier.forLocalPath(video.path)]
+            ?: playbackStates[video.displayName]
 
         if (playbackState != null) {
           val durationSeconds = if (video.duration > 0) {

@@ -44,6 +44,7 @@ class MPVPipHelper(
 
   @Suppress("UnspecifiedRegisterReceiverFlag")
   private fun registerPipReceiver() {
+    unregisterPipReceiver()
     pipReceiver =
       object : BroadcastReceiver() {
         override fun onReceive(
@@ -173,6 +174,7 @@ class MPVPipHelper(
 
   fun enterPipMode() {
     runCatching {
+      updatePictureInPictureParams()
       activity.enterPictureInPictureMode(buildPipParams())
     }.onFailure {
       Log.e("MPVPipHelper", "Failed to enter PiP mode", it)

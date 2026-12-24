@@ -242,11 +242,50 @@ fun FileSystemBrowserScreen(path: String? = null) {
     onOperationComplete = { viewModel.refresh() },
   )
 
+  val searchFolders = searchResults.filterIsInstance<FileSystemItem.Folder>()
+  val searchVideos = searchResults.filterIsInstance<FileSystemItem.VideoFile>().map { it.video }
+
+  val searchFolderSelectionManager = rememberSelectionManager(
+    items = searchFolders,
+    getId = { it.path },
+    onDeleteItems = { foldersToDelete, _ ->
+      viewModel.deleteFolders(foldersToDelete)
+    },
+    onOperationComplete = { viewModel.refresh() },
+  )
+
+  val searchVideoSelectionManager = rememberSelectionManager(
+    items = searchVideos,
+    getId = { it.id },
+    onDeleteItems = { videosToDelete, _ ->
+      viewModel.deleteVideos(videosToDelete)
+    },
+    onRenameItem = { video, newName ->
+      viewModel.renameVideo(video, newName)
+    },
+    onOperationComplete = { viewModel.refresh() },
+  )
+
   // Determine which selection manager is active
-  val isInSelectionMode = folderSelectionManager.isInSelectionMode || videoSelectionManager.isInSelectionMode
-  val selectedCount = folderSelectionManager.selectedCount + videoSelectionManager.selectedCount
-  val totalCount = folders.size + videos.size
-  val isMixedSelection = folderSelectionManager.isInSelectionMode && videoSelectionManager.isInSelectionMode
+  val isInSelectionMode =
+    folderSelectionManager.isInSelectionMode ||
+      videoSelectionManager.isInSelectionMode ||
+      searchFolderSelectionManager.isInSelectionMode ||
+      searchVideoSelectionManager.isInSelectionMode
+  val selectedCount =
+    folderSelectionManager.selectedCount +
+      videoSelectionManager.selectedCount +
+      searchFolderSelectionManager.selectedCount +
+      searchVideoSelectionManager.selectedCount
+  val totalCount =
+    if (isSearching) {
+      searchFolders.size + searchVideos.size
+    } else {
+      folders.size + videos.size
+    }
+  val isMixedSelection =
+    (folderSelectionManager.isInSelectionMode && videoSelectionManager.isInSelectionMode) ||
+      (searchFolderSelectionManager.isInSelectionMode && searchVideoSelectionManager.isInSelectionMode)
 
   // Update bottom bar visibility with optimized animation sequencing
   LaunchedEffect(isInSelectionMode, videoSelectionManager.isInSelectionMode, isMixedSelection) {
@@ -407,6 +446,8 @@ fun FileSystemBrowserScreen(path: String? = null) {
       isInSelectionMode -> {
         folderSelectionManager.clear()
         videoSelectionManager.clear()
+        searchFolderSelectionManager.clear()
+        searchVideoSelectionManager.clear()
       }
       isSearching -> {
         isSearching = false
@@ -497,6 +538,8 @@ fun FileSystemBrowserScreen(path: String? = null) {
             onCancelSelection = {
               folderSelectionManager.clear()
               videoSelectionManager.clear()
+              searchFolderSelectionManager.clear()
+              searchVideoSelectionManager.clear()
             },
             onSortClick = { sortDialogOpen.value = true },
             onSearchClick = {
@@ -617,16 +660,22 @@ fun FileSystemBrowserScreen(path: String? = null) {
               }
             },
             onSelectAll = {
+              searchFolderSelectionManager.selectAll()
+              searchVideoSelectionManager.selectAll()
               folderSelectionManager.selectAll()
               videoSelectionManager.selectAll()
             },
             onInvertSelection = {
+              searchFolderSelectionManager.invertSelection()
+              searchVideoSelectionManager.invertSelection()
               folderSelectionManager.invertSelection()
               videoSelectionManager.invertSelection()
             },
             onDeselectAll = {
               folderSelectionManager.clear()
               videoSelectionManager.clear()
+              searchFolderSelectionManager.clear()
+              searchVideoSelectionManager.clear()
             },
             onAddToPlaylistClick = if (!BuildConfig.ENABLE_UPDATE_FEATURE && videoSelectionManager.isInSelectionMode && !folderSelectionManager.isInSelectionMode) {
               { addToPlaylistDialogOpen.value = true }
@@ -717,13 +766,23 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 isAtRoot = isAtRoot,
                 navigationBarHeight = navigationBarHeight,
                 isFabVisible = isFabVisible, // Pass FAB visibility state
+                folderSelectionManager = searchFolderSelectionManager,
+                videoSelectionManager = searchVideoSelectionManager,
                 onVideoClick = { video ->
-                  MediaUtils.playFile(video, context, "search")
+                  if (isInSelectionMode) {
+                    searchVideoSelectionManager.toggle(video)
+                  } else {
+                    MediaUtils.playFile(video, context, "search")
+                  }
                 },
                 onFolderClick = { folder ->
-                  backstack.add(FileSystemDirectoryScreen(folder.path))
-                  isSearching = false
-                  searchQuery = ""
+                  if (searchFolderSelectionManager.isInSelectionMode) {
+                    searchFolderSelectionManager.toggle(folder)
+                  } else {
+                    backstack.add(FileSystemDirectoryScreen(folder.path))
+                    isSearching = false
+                    searchQuery = ""
+                  }
                 },
                 modifier = Modifier,
               )
@@ -864,6 +923,12 @@ fun FileSystemBrowserScreen(path: String? = null) {
         }
         if (videoSelectionManager.isInSelectionMode) {
           videoSelectionManager.deleteSelected()
+        }
+        if (searchFolderSelectionManager.isInSelectionMode) {
+          searchFolderSelectionManager.deleteSelected()
+        }
+        if (searchVideoSelectionManager.isInSelectionMode) {
+          searchVideoSelectionManager.deleteSelected()
         }
       },
       itemType = when {
@@ -1219,6 +1284,8 @@ private fun FileSystemSearchContent(
   isAtRoot: Boolean,
   navigationBarHeight: Dp,
   isFabVisible: androidx.compose.runtime.MutableState<Boolean>, // Add FAB visibility state
+  folderSelectionManager: app.marlboroadvance.mpvex.ui.browser.selection.SelectionManager<FileSystemItem.Folder, String>,
+  videoSelectionManager: app.marlboroadvance.mpvex.ui.browser.selection.SelectionManager<app.marlboroadvance.mpvex.domain.media.model.Video, Long>,
   onVideoClick: (app.marlboroadvance.mpvex.domain.media.model.Video) -> Unit,
   onFolderClick: (FileSystemItem.Folder) -> Unit,
   modifier: Modifier = Modifier,
@@ -1329,11 +1396,17 @@ private fun FileSystemSearchContent(
 
               FolderCard(
                 folder = folderModel,
-                isSelected = false,
+                isSelected = folderSelectionManager.isSelected(folder),
                 isRecentlyPlayed = false,
                 onClick = { onFolderClick(folder) },
-                onLongClick = { },
-                onThumbClick = { onFolderClick(folder) },
+                onLongClick = { folderSelectionManager.toggle(folder) },
+                onThumbClick = {
+                  if (tapThumbnailToSelect) {
+                    folderSelectionManager.toggle(folder)
+                  } else {
+                    onFolderClick(folder)
+                  }
+                },
                 isGridMode = false,
               )
             }
@@ -1347,10 +1420,16 @@ private fun FileSystemSearchContent(
                 video = videoFile.video,
                 progressPercentage = videoFilesWithPlayback[videoFile.video.id],
                 isRecentlyPlayed = false,
-                isSelected = false,
+                isSelected = videoSelectionManager.isSelected(videoFile.video),
                 onClick = { onVideoClick(videoFile.video) },
-                onLongClick = { },
-                onThumbClick = { onVideoClick(videoFile.video) },
+                onLongClick = { videoSelectionManager.toggle(videoFile.video) },
+                onThumbClick = {
+                  if (tapThumbnailToSelect) {
+                    videoSelectionManager.toggle(videoFile.video)
+                  } else {
+                    onVideoClick(videoFile.video)
+                  }
+                },
                 isGridMode = false,
                 showSubtitleIndicator = showSubtitleIndicator,
                 overrideShowSizeChip = null,

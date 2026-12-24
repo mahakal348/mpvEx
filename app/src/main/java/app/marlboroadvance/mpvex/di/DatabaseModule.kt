@@ -31,7 +31,6 @@ import org.koin.dsl.module
  * - PlaybackStateEntity: Removes secondarySid and secondarySubDelay, adds videoZoom
  * - Removes ExternalSubtitleEntity table
  * - Adds video_metadata_cache table (for MediaInfo caching)
- * - Adds network_connections table (for SMB/FTP/WebDAV)
  * - Adds PlaylistEntity table (for custom playlists)
  * - Adds PlaylistItemEntity table (playlist items with foreign key)
  * - Adds 6 new columns to RecentlyPlayedEntity (videoTitle, duration, fileSize, width, height, playlistId)
@@ -52,6 +51,9 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
           `lastPosition` INTEGER NOT NULL,
           `playbackSpeed` REAL NOT NULL,
           `videoZoom` REAL NOT NULL DEFAULT 0.0,
+          `videoPanX` REAL NOT NULL DEFAULT 0.0,
+          `videoPanY` REAL NOT NULL DEFAULT 0.0,
+          `videoAspectOverride` REAL NOT NULL DEFAULT -1.0,
           `sid` INTEGER NOT NULL,
           `subDelay` INTEGER NOT NULL,
           `subSpeed` REAL NOT NULL,
@@ -97,26 +99,6 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
           `fps` REAL NOT NULL,
           `lastScanned` INTEGER NOT NULL,
           PRIMARY KEY(`path`)
-        )
-        """.trimIndent(),
-      )
-
-      // ===== 4. Create network_connections table =====
-      android.util.Log.d("Migration_1_2", "Creating network_connections table")
-      db.execSQL(
-        """
-        CREATE TABLE IF NOT EXISTS `network_connections` (
-          `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-          `name` TEXT NOT NULL,
-          `protocol` TEXT NOT NULL,
-          `host` TEXT NOT NULL,
-          `port` INTEGER NOT NULL,
-          `username` TEXT NOT NULL DEFAULT '',
-          `password` TEXT NOT NULL DEFAULT '',
-          `path` TEXT NOT NULL DEFAULT '/',
-          `isAnonymous` INTEGER NOT NULL DEFAULT 0,
-          `lastConnected` INTEGER NOT NULL DEFAULT 0,
-          `autoConnect` INTEGER NOT NULL DEFAULT 0
         )
         """.trimIndent(),
       )
@@ -298,27 +280,9 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
       throw e
     }
   }
-}
 
-/**
- * Migration from version 6 to version 7
- *
- * Changes:
- * - Adds useHttps column to network_connections table for explicit HTTPS control on WebDAV
- */
-val MIGRATION_6_7 = object : Migration(6, 7) {
-  override fun migrate(db: SupportSQLiteDatabase) {
-    try {
-      android.util.Log.d("Migration_6_7", "Starting migration from version 6 to 7")
-      
-      // Add useHttps column to network_connections table
-      db.execSQL("ALTER TABLE `network_connections` ADD COLUMN `useHttps` INTEGER NOT NULL DEFAULT 0")
-      
-      android.util.Log.d("Migration_6_7", "Migration completed successfully")
-    } catch (e: Exception) {
-      android.util.Log.e("Migration_6_7", "Migration failed", e)
-      throw e
-    }
+  val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) = Unit
   }
 }
 
@@ -367,6 +331,7 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         val columnName = cursor.getString(cursor.getColumnIndexOrThrow("name"))
         existingColumns.add(columnName)
       }
+
       cursor.close()
       
       android.util.Log.d("Migration_8_9", "Existing columns: $existingColumns")
@@ -375,8 +340,12 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
       val hasSecondarySubDelay = existingColumns.contains("secondarySubDelay")
       val hasExternalSubtitles = existingColumns.contains("externalSubtitles")
       val hasHasBeenWatched = existingColumns.contains("hasBeenWatched")
+      val hasViewMemory =
+        existingColumns.contains("videoPanX") &&
+          existingColumns.contains("videoPanY") &&
+          existingColumns.contains("videoAspectOverride")
       
-      if (hasSecondarySubDelay || !hasExternalSubtitles || !hasHasBeenWatched) {
+      if (hasSecondarySubDelay || !hasExternalSubtitles || !hasHasBeenWatched || !hasViewMemory) {
         android.util.Log.d("Migration_8_9", "Schema mismatch detected, recreating table")
         
         // Create new table with correct schema
@@ -403,11 +372,17 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
         
         // Copy data from old table, handling missing columns
         if (hasExternalSubtitles && hasHasBeenWatched) {
-          // Schema is correct, just copy everything
+          // Schema is correct, copy known columns and initialize new view-memory fields
           db.execSQL(
             """
             INSERT INTO `PlaybackStateEntity_new` 
-            SELECT * FROM `PlaybackStateEntity`
+            (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `videoPanX`, `videoPanY`,
+             `videoAspectOverride`, `sid`, `secondarySid`, `subDelay`, `subSpeed`, `aid`, `audioDelay`,
+             `timeRemaining`, `externalSubtitles`, `hasBeenWatched`)
+            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, 0.0, 0.0, -1.0,
+                   `sid`, `secondarySid`, `subDelay`, `subSpeed`, `aid`, `audioDelay`,
+                   `timeRemaining`, `externalSubtitles`, `hasBeenWatched`
+            FROM `PlaybackStateEntity`
             """.trimIndent()
           )
         } else if (hasExternalSubtitles && !hasHasBeenWatched) {
@@ -415,9 +390,10 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
           db.execSQL(
             """
             INSERT INTO `PlaybackStateEntity_new` 
-            (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `sid`, `secondarySid`, 
+            (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `videoPanX`, `videoPanY`,
+             `videoAspectOverride`, `sid`, `secondarySid`,
              `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`, `hasBeenWatched`)
-            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `sid`, `secondarySid`, 
+            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, 0.0, 0.0, -1.0, `sid`, `secondarySid`,
                    `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`, 0
             FROM `PlaybackStateEntity`
             """.trimIndent()
@@ -427,10 +403,12 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
           db.execSQL(
             """
             INSERT INTO `PlaybackStateEntity_new` 
-            (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `sid`, `secondarySid`, 
+            (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `videoPanX`, `videoPanY`,
+             `videoAspectOverride`, `sid`, `secondarySid`,
              `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`, `hasBeenWatched`)
             SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, 
                    COALESCE(`videoZoom`, 0.0), 
+                  0.0, 0.0, -1.0,
                    `sid`, 
                    COALESCE(`secondarySid`, -1), 
                    `subDelay`, `subSpeed`, `aid`, `audioDelay`, 
@@ -459,6 +437,24 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
   }
 }
 
+val MIGRATION_9_10 = object : Migration(9, 10) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    val cursor = db.query("PRAGMA table_info(`PlaybackStateEntity`)")
+    var hasVideoPanscan = false
+    cursor.use {
+      val nameIndex = it.getColumnIndex("name")
+      while (it.moveToNext()) {
+        if (it.getString(nameIndex) == "videoPanscan") {
+          hasVideoPanscan = true
+          break
+        }
+      }
+    }
+    if (!hasVideoPanscan) {
+      db.execSQL("ALTER TABLE `PlaybackStateEntity` ADD COLUMN `videoPanscan` REAL NOT NULL DEFAULT 0.0")
+    }
+  }
+}
 
 val DatabaseModule =
   module {
@@ -474,7 +470,7 @@ val DatabaseModule =
       Room
         .databaseBuilder(context, MpvExDatabase::class.java, "mpvex.db")
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
         .fallbackToDestructiveMigration(true) // Fallback if migration fails (last resort)
         .build()
     }

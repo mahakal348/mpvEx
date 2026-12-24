@@ -98,6 +98,16 @@ class MPVView(
     val profile = decoderPreferences.profile.get()
     MPVLib.setOptionString("profile", profile)
     setVo(if (decoderPreferences.gpuNext.get()) "gpu-next" else "gpu")
+    if (decoderPreferences.gpuNext.get()) {
+      MPVLib.setOptionString("swapchain-depth", "2")
+      MPVLib.setOptionString("target-colorspace-hint", "auto")
+    }
+
+    runCatching {
+      MPVLib.setOptionString("ao", "aaudio,opensles,audiotrack")
+    }.onFailure {
+      MPVLib.setOptionString("ao", "opensles")
+    }
     
     // Set GPU API context (Vulkan or OpenGL)
     if (decoderPreferences.useVulkan.get()) {
@@ -110,15 +120,19 @@ class MPVView(
       if (decoderPreferences.tryHWDecoding.get()) "mediacodec,mediacodec-copy,no" else "no",
     )
     MPVLib.setOptionString("hwdec-codecs", "all")
-
+    MPVLib.setOptionString("vd-lavc-dr", "yes")
+    MPVLib.setOptionString("dr", "yes")
+    MPVLib.setOptionString("video-recreate-on-forward", "yes")
     if (decoderPreferences.useYUV420P.get()) {
       MPVLib.setOptionString("vf", "format=yuv420p")
     }
     
     // Cap demuxer cache for mobile to prevent memory issues
-    val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 64 else 32
+    val cacheMegs = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) 256 else 128
     MPVLib.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
     MPVLib.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
+    MPVLib.setOptionString("cache-secs", "5")
+    MPVLib.setOptionString("demuxer-cache-wait", "no")
     
     val logLevel = if (advancedPreferences.verboseLogging.get()) "v" else "warn"
     MPVLib.setOptionString("msg-level", "all=$logLevel")
@@ -144,6 +158,11 @@ class MPVView(
     MPVLib.setOptionString("hr-seek", if (preciseSeek) "yes" else "no")
     MPVLib.setOptionString("hr-seek-framedrop", if (preciseSeek) "no" else "yes")
 
+    MPVLib.setOptionString("hdr-compute-peak", "yes")
+    MPVLib.setOptionString("tone-mapping", "auto")
+    MPVLib.setOptionString("target-prim", "auto")
+    MPVLib.setOptionString("target-trc", "auto")
+
     // Anime4K shader initialization (MUST be in initOptions, not after file load!)
     applyAnime4KShaders()
 
@@ -156,6 +175,14 @@ class MPVView(
   }
 
   override fun postInitOptions() {
+    if (decoderPreferences.frameInterpolation.get()) {
+      MPVLib.setOptionString("interpolation", "yes")
+      MPVLib.setOptionString("video-sync", "display-resample")
+      MPVLib.setOptionString("tscale", "oversample")
+    } else {
+      MPVLib.setOptionString("interpolation", "no")
+      MPVLib.setOptionString("video-sync", "audio")
+    }
     when (decoderPreferences.debanding.get()) {
       Debanding.None -> {}
       Debanding.CPU -> MPVLib.command("vf", "add", "@deband:gradfun=radius=12")
@@ -215,6 +242,7 @@ class MPVView(
       "video-params/w" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
       "video-params/h" to MPVLib.MpvFormat.MPV_FORMAT_INT64,
       "eof-reached" to MPVLib.MpvFormat.MPV_FORMAT_FLAG,
+      "estimated-vf-fps" to MPVLib.MpvFormat.MPV_FORMAT_DOUBLE,
       "user-data/mpvex/show_text" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
       "user-data/mpvex/toggle_ui" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
       "user-data/mpvex/show_panel" to MPVLib.MpvFormat.MPV_FORMAT_STRING,
@@ -253,6 +281,8 @@ class MPVView(
 
     val fontsDirPath = "${context.filesDir.path}/fonts/"
     MPVLib.setOptionString("sub-fonts-dir", fontsDirPath)
+    MPVLib.setOptionString("sub-font-provider", "auto")
+    MPVLib.setOptionString("sub-fix-timing", "yes")
     
     // Delay and speed for both primary and secondary
     val subDelay = (subtitlesPreferences.defaultSubDelay.get() / 1000.0).toString()

@@ -134,6 +134,64 @@ class ThumbnailRepository(
       return@withContext deferred.await()
     }
 
+  suspend fun getSeekFrameThumbnail(
+    localPath: String,
+    positionSeconds: Int,
+    widthPx: Int,
+    heightPx: Int,
+  ): Bitmap? =
+    withContext(Dispatchers.IO) {
+      if (localPath.isBlank()) return@withContext null
+
+      val normalizedPath =
+        if (localPath.startsWith("file://")) {
+          runCatching { java.net.URI(localPath).path }.getOrNull() ?: localPath
+        } else {
+          localPath
+        }
+      if (!File(normalizedPath).isFile) return@withContext null
+
+      val bucket = positionSeconds.coerceAtLeast(0)
+      val key = "seek|${normalizedPath}|${bucket}|${widthPx}x${heightPx}"
+      val file = File(File(context.filesDir, "seek-thumbnails"), keyToFileName(key))
+      file.parentFile?.mkdirs()
+      if (file.isFile) {
+        return@withContext runCatching {
+          BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+              inPreferredConfig = Bitmap.Config.RGB_565
+            },
+          )
+        }.getOrNull()
+      }
+
+      val bitmap =
+        runCatching {
+          FastThumbnails.generateAsync(normalizedPath, bucket.toDouble(), max(widthPx, heightPx), useHwDec = false)
+            ?.let { source ->
+              val targetWidth = widthPx.coerceAtLeast(1)
+              val targetHeight = heightPx.coerceAtLeast(1)
+              if (source.width == targetWidth && source.height == targetHeight) {
+                source
+              } else {
+                Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true).also {
+                  if (it !== source) source.recycle()
+                }
+              }
+            }
+        }.getOrNull()
+      if (bitmap == null) return@withContext null
+
+      runCatching {
+        FileOutputStream(file).use { output ->
+          bitmap.compress(Bitmap.CompressFormat.JPEG, 70, output)
+          output.flush()
+        }
+      }
+      bitmap
+    }
+
   suspend fun getCachedThumbnail(
     video: Video,
     widthPx: Int,

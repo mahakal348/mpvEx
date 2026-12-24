@@ -39,7 +39,7 @@ object SubtitleOps {
       // For content:// URIs, we can't autoload (no access to parent directory)
       if (videoFilePath.startsWith("content://")) return@withContext
 
-      // Check if this is a network stream (http, https, ftp, ftps, smb, webdav, etc.)
+      // Check whether this is a direct network stream.
       val isNetworkStream = videoFilePath.matches(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://.*"))
 
       if (isNetworkStream) {

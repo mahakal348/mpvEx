@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -280,8 +281,18 @@ private fun FrameNavigationCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
       ) {
+        val frameSliderState = remember {
+          SliderState(
+            animatedProgress.coerceIn(0f, 1f),
+            0,
+            0f..1f,
+          )
+        }
+        LaunchedEffect(animatedProgress) {
+          frameSliderState.value = animatedProgress.coerceIn(0f, 1f)
+        }
         Slider(
-          value = animatedProgress.coerceIn(0f, 1f),
+          state = frameSliderState,
           onValueChange = { newValue ->
             if (!isSeeking) isSeeking = true
             userSliderPosition = newValue.coerceIn(0f, 1f)

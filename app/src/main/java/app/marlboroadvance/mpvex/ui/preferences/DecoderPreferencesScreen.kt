@@ -44,6 +44,7 @@ import app.marlboroadvance.mpvex.ui.player.Debanding
 import app.marlboroadvance.mpvex.ui.player.MPVProfile
 import app.marlboroadvance.mpvex.ui.utils.LocalBackStack
 import app.marlboroadvance.mpvex.ui.preferences.VulkanUtils
+import `is`.xyz.mpv.MPVLib
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -254,6 +255,21 @@ object DecoderPreferencesScreen : Screen {
                     color = MaterialTheme.colorScheme.outline,
                   )
                 },
+              )
+
+              PreferenceDivider()
+
+              val frameInterpolation by preferences.frameInterpolation.collectAsState()
+              SwitchPreference(
+                value = frameInterpolation,
+                onValueChange = { enabled ->
+                  preferences.frameInterpolation.set(enabled)
+                  MPVLib.setOptionString("interpolation", if (enabled) "yes" else "no")
+                  MPVLib.setOptionString("video-sync", if (enabled) "display-resample" else "audio")
+                  if (enabled) MPVLib.setOptionString("tscale", "oversample")
+                },
+                title = { Text("Frame interpolation") },
+                summary = { Text("GPU smoothing for 24/30 fps video on high-refresh displays") },
               )
 
               PreferenceDivider()

@@ -906,11 +906,12 @@ fun PlayerControls(
               }
               isSeeking = true
               resetControlsTimestamp = System.currentTimeMillis()
-              viewModel.seekTo(it.toInt())
+              viewModel.seekToForPreview(it.toInt())
             },
             onValueChangeFinished = {
               isSeeking = false
               resetControlsTimestamp = System.currentTimeMillis()
+              viewModel.seekTo(precisePosition.toInt())
               // Unpause if it wasn't paused before seeking
               if (!wasPlayerAlreadyPaused) {
                 viewModel.unpause()
@@ -928,6 +929,9 @@ fun PlayerControls(
             seekbarStyle = seekbarStyle,
             loopStart = abLoopA?.toFloat(),
             loopEnd = abLoopB?.toFloat(),
+            onSeekThumbnail = { position ->
+              viewModel.getSeekFrameThumbnail(position.toInt())
+            },
           )
         }
 

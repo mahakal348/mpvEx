@@ -301,9 +301,13 @@ class VideoListViewModel(
   }
 
   private suspend fun loadPlaybackInfo(videos: List<Video>) {
+    val playbackStates = playbackStateRepository.getAllPlaybackStates()
+      .associateBy { it.mediaTitle }
     val videosWithInfo =
       videos.map { video ->
-        val playbackState = playbackStateRepository.getVideoDataByTitle(MediaIdentifier.forLocalPath(video.path))
+        val playbackState =
+          playbackStates[MediaIdentifier.forLocalPath(video.path)]
+            ?: playbackStates[video.displayName]
         val watchedThreshold = browserPreferences.watchedThreshold.get()
 
         // Calculate watch progress (0.0 to 1.0)

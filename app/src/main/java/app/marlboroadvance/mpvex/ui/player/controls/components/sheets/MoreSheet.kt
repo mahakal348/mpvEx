@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import app.marlboroadvance.mpvex.presentation.components.PlayerSheet
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import `is`.xyz.mpv.MPVLib
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -76,7 +78,15 @@ fun MoreSheet(
   val anime4kQuality by decoderPreferences.anime4kQuality.collectAsState()
   val gpuNext by decoderPreferences.gpuNext.collectAsState()
   val useVulkan by decoderPreferences.useVulkan.collectAsState()
-  
+  var forceSdr by remember { mutableStateOf(false) }
+  var liveStatsTick by remember { mutableStateOf(0L) }
+
+  LaunchedEffect(Unit) {
+    while (true) {
+      liveStatsTick = System.currentTimeMillis()
+      delay(1000)
+    }
+  }
   val context = LocalContext.current
 val scope = rememberCoroutineScope()
 
@@ -131,6 +141,68 @@ val scope = rememberCoroutineScope()
               }
             }
           }
+
+          val activeFormat = liveStatsTick.let {
+            val transfer = MPVLib.getPropertyString("video-params/color-transfer") ?: ""
+            val codec = MPVLib.getPropertyString("video-format")
+              ?: MPVLib.getPropertyString("video-codec")
+              ?: ""
+            when {
+              codec.contains("dolby", ignoreCase = true) ||
+                codec.contains("dovi", ignoreCase = true) -> "Dolby Vision"
+              transfer.contains("hlg", ignoreCase = true) -> "HLG"
+              transfer.contains("st2084", ignoreCase = true) ||
+                transfer.contains("pq", ignoreCase = true) -> "HDR10"
+              else -> "SDR"
+            }
+          }
+          val width = MPVLib.getPropertyInt("video-params/w") ?: 0
+          val height = MPVLib.getPropertyInt("video-params/h") ?: 0
+          val fps = MPVLib.getPropertyDouble("estimated-vf-fps") ?: 0.0
+          val dropped = MPVLib.getPropertyInt("frame-drop-count") ?: 0
+          val decoder = MPVLib.getPropertyString("hwdec-current") ?: "software"
+          val codec = MPVLib.getPropertyString("video-codec")
+            ?: MPVLib.getPropertyString("video-format")
+            ?: "unknown"
+          val cacheDuration = MPVLib.getPropertyDouble("demuxer-cache-duration") ?: 0.0
+
+          Text(
+            text = "Active format",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(activeFormat, style = MaterialTheme.typography.bodyLarge)
+            FilterChip(
+              selected = forceSdr,
+              enabled = activeFormat != "SDR",
+              onClick = {
+                forceSdr = !forceSdr
+                MPVLib.setPropertyString("tone-mapping", if (forceSdr) "clip" else "auto")
+              },
+              label = { Text(if (forceSdr) "SDR forced" else "Tone-map to SDR") },
+            )
+          }
+
+          Text(
+            text = "Live playback stats",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+          )
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Format: $activeFormat")
+            Text("Codec: $codec")
+            Text("Decoder: $decoder")
+            Text("Resolution: ${if (width > 0 && height > 0) "${width}x${height}" else "unknown"}")
+            Text("FPS: ${"%.2f".format(fps)}")
+            Text("Dropped frames: $dropped")
+            Text("Buffer: ${"%.2f".format(cacheDuration)} s")
+          }
+
           TextButton(onClick = onEnterFiltersPanel) {
             Row(
               verticalAlignment = Alignment.CenterVertically,

@@ -21,10 +21,37 @@
 #-renamesourcefileattribute SourceFile
 -dontobfuscate
 -keep,allowoptimization class is.xyz.mpv.** { public protected *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
 -keep,allowoptimization class net.mediaarea.mediainfo.lib.** { public protected *; }
 -keepclassmembers class net.mediaarea.mediainfo.lib.** {
     native <methods>;
 }
+
+# Room database, entities, and generated implementations
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class *
+-keep @androidx.room.Dao interface *
+-keepclassmembers class * {
+    @androidx.room.* *;
+}
+
+# Koin dependency injection
+-keep class org.koin.** { *; }
+-keepclassmembers class * {
+    @org.koin.core.annotation.* *;
+}
+
+# Kotlinx Serialization generated serializers
+-keep @kotlinx.serialization.Serializable class * {
+    *** Companion;
+}
+-keep class **.*$serializer { *; }
+-keepclassmembers class **$$serializer {
+    <fields>;
+}
+-keepnames class kotlinx.serialization.** { *; }
 -dontwarn org.xmlpull.v1.**
 -dontnote org.xmlpull.v1.**
 -dontwarn org.slf4j.impl.StaticLoggerBinder

@@ -9,6 +9,10 @@ data class PlaybackStateEntity(
   val lastPosition: Int, // in seconds
   val playbackSpeed: Double,
   val videoZoom: Float = 0f,
+  val videoPanX: Float = 0f,
+  val videoPanY: Float = 0f,
+  val videoAspectOverride: Float = -1f,
+  val videoPanscan: Float = 0f,
   val sid: Int,
   val secondarySid: Int = -1, // Secondary subtitle track ID (-1 means disabled)
   val subDelay: Int,

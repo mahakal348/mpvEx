@@ -60,6 +60,16 @@ object PlayerPreferencesScreen : Screen {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
               )
+
+              PreferenceDivider()
+
+              val autoRefreshRate by preferences.autoRefreshRate.collectAsState()
+              SwitchPreference(
+                value = autoRefreshRate,
+                onValueChange = preferences.autoRefreshRate::set,
+                title = { Text("Match display refresh rate") },
+                summary = { Text("Switch supported display modes to the active video frame rate") },
+              )
             }
           },
         )

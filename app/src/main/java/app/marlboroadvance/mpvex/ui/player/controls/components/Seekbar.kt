@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +42,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -63,6 +69,7 @@ import `is`.xyz.mpv.Utils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -80,11 +87,14 @@ fun SeekbarWithTimers(
   seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
   loopStart: Float? = null,
   loopEnd: Float? = null,
+  onSeekThumbnail: suspend (Int) -> Bitmap? = { null },
   modifier: Modifier = Modifier,
 ) {
   val clickEvent = LocalPlayerButtonsClickEvent.current
   var isUserInteracting by remember { mutableStateOf(false) }
   var userPosition by remember { mutableFloatStateOf(position) }
+  var seekThumbnail by remember { mutableStateOf<Bitmap?>(null) }
+  var seekThumbnailJob by remember { mutableStateOf<Job?>(null) }
 
   // Animated position for smooth transitions
   val animatedPosition = remember { Animatable(position) }
@@ -142,6 +152,11 @@ fun SeekbarWithTimers(
                 if (!isUserInteracting) isUserInteracting = true
                 userPosition = newPosition.coerceIn(0f, duration)
                 onValueChange(userPosition)
+                seekThumbnailJob?.cancel()
+                seekThumbnailJob = scope.launch {
+                  delay(80)
+                  seekThumbnail = onSeekThumbnail(userPosition.toInt())
+                }
                 scope.launch { 
                   // Snap to user position immediately to prevent jumping
                   animatedPosition.snapTo(userPosition)
@@ -162,6 +177,8 @@ fun SeekbarWithTimers(
                   delay(50) 
                   animatedPosition.snapTo(userPosition)
                   isUserInteracting = false
+                  seekThumbnail = null
+                  seekThumbnailJob?.cancel()
                   onValueChangeFinished()
                 }
               },
@@ -170,6 +187,8 @@ fun SeekbarWithTimers(
                   delay(50)
                   animatedPosition.snapTo(userPosition)
                   isUserInteracting = false
+                  seekThumbnail = null
+                  seekThumbnailJob?.cancel()
                   onValueChangeFinished()
                 }
               },
@@ -178,10 +197,35 @@ fun SeekbarWithTimers(
               val newPosition = (change.position.x / size.width) * duration
               userPosition = newPosition.coerceIn(0f, duration)
               onValueChange(userPosition)
+              seekThumbnailJob?.cancel()
+              seekThumbnailJob = scope.launch {
+                delay(80)
+                seekThumbnail = onSeekThumbnail(userPosition.toInt())
+              }
             }
           }
       )
-      
+
+      if (isUserInteracting && seekThumbnail != null) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(bottom = 56.dp)
+            .width(192.dp)
+            .height(108.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black),
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            bitmap = seekThumbnail!!.asImageBitmap(),
+            contentDescription = "Seek preview",
+            modifier = Modifier.fillMaxWidth().height(108.dp),
+            contentScale = ContentScale.Crop,
+          )
+        }
+      }
+
       // Visual seekbar (smaller, centered)
       Box(
         modifier = Modifier
@@ -588,11 +632,21 @@ fun StandardSeekbar(
     val thumbHeight = if (isThick) 16.dp else 24.dp
     val thumbShape = if (isThick) RoundedCornerShape(thumbWidth / 2) else CircleShape
 
+    val sliderState = remember {
+        SliderState(
+            position,
+            0,
+            0f..duration.coerceAtLeast(0.1f),
+        )
+    }
+    LaunchedEffect(position, duration) {
+        sliderState.value = position
+    }
+
     Slider(
-        value = position,
+        state = sliderState,
         onValueChange = onSeek,
         onValueChangeFinished = onSeekFinished,
-        valueRange = 0f..duration.coerceAtLeast(0.1f),
         modifier = Modifier.fillMaxWidth(),
         interactionSource = interactionSource,
         track = { sliderState ->
@@ -603,8 +657,8 @@ fun StandardSeekbar(
                     .fillMaxWidth()
                     .height(trackHeightDp),
             ) {
-                val min = sliderState.valueRange.start
-                val max = sliderState.valueRange.endInclusive
+                val min = sliderState.trackRange.start
+                val max = sliderState.trackRange.endInclusive
                 val range = (max - min).takeIf { it > 0f } ?: 1f
 
                 val playedFraction = ((sliderState.value - min) / range).coerceIn(0f, 1f)

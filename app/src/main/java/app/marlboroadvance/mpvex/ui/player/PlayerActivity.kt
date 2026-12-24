@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import kotlin.math.roundToInt
 import java.io.File
 
 /**
@@ -117,6 +118,7 @@ class PlayerActivity :
    * Preferences for player settings.
    */
   private val playerPreferences: PlayerPreferences by inject()
+  private var originalPreferredDisplayModeId: Int? = null
 
   /**
    * Preferences for audio settings.
@@ -569,6 +571,7 @@ class PlayerActivity :
   @RequiresApi(Build.VERSION_CODES.P)
   override fun onDestroy() {
     Log.d(TAG, "PlayerActivity onDestroy")
+    restoreDisplayRefreshRate()
 
     runCatching {
       // OPTIMIZATION: Prevent any further UI updates or callbacks
@@ -627,16 +630,12 @@ class PlayerActivity :
       if (isReady) {
         // Pause playback first to reduce thread activity
         MPVLib.setPropertyBoolean("pause", true)
+        MPVLib.command("stop")
+        player.visibility = android.view.View.GONE
 
         // Send quit command to gracefully shut down MPV
         MPVLib.command("quit")
 
-        // Wait briefly for MPV to process quit and clean up internal threads
-        // This prevents race conditions where hardware UI threads try to access
-        // mutexes/queues that are destroyed by MPVLib.destroy()
-        // We use a short blocking wait here as onDestroy is already on the main thread
-        // and this ensures proper cleanup before activity destruction
-        Thread.sleep(100)
       }
 
       // Now safe to destroy MPV as internal threads have had time to shut down
@@ -742,9 +741,48 @@ class PlayerActivity :
     super.finishAndRemoveTask()
   }
 
+  internal fun matchDisplayRefreshRate(fps: Double) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || fps < 1.0) return
+    val display = windowManager.defaultDisplay
+    val modes = display.supportedModes
+    if (modes.isEmpty()) return
+
+    if (originalPreferredDisplayModeId == null) {
+      originalPreferredDisplayModeId = window.attributes.preferredDisplayModeId
+      if (originalPreferredDisplayModeId == 0) {
+        originalPreferredDisplayModeId = display.mode.modeId
+      }
+    }
+
+    val currentMode = display.mode
+    val candidate = modes
+      .filter { it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight }
+      .minByOrNull { mode ->
+        val multiple =
+          (mode.refreshRate / fps).roundToInt().coerceAtLeast(1)
+        kotlin.math.abs(mode.refreshRate - (fps * multiple))
+      } ?: return
+
+    if (window.attributes.preferredDisplayModeId != candidate.modeId) {
+      window.attributes = window.attributes.apply {
+        preferredDisplayModeId = candidate.modeId
+      }
+    }
+  }
+
+  private fun restoreDisplayRefreshRate() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    originalPreferredDisplayModeId?.let { modeId ->
+      window.attributes = window.attributes.apply {
+        preferredDisplayModeId = modeId
+      }
+    }
+  }
+
   override fun onStop() {
     runCatching {
       pipHelper.onStop()
+      if (!isInPictureInPictureMode) restoreDisplayRefreshRate()
       if (!isFinishing && !isUserFinishing) {
         saveVideoPlaybackState(fileName)
       }
@@ -812,6 +850,10 @@ class PlayerActivity :
   private fun setupSystemUI() {
     window.attributes.layoutInDisplayCutoutMode =
       WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      window.attributes.layoutInDisplayCutoutMode =
+        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    }
 
     // Set status bar color for when it will be shown (with controls)
     if (playerPreferences.showSystemStatusBar.get()) {
@@ -1589,6 +1631,11 @@ class PlayerActivity :
     property: String,
     value: Double,
   ) {
+    if (property == "estimated-vf-fps") {
+      if (playerPreferences.autoRefreshRate.get()) {
+        matchDisplayRefreshRate(value)
+      }
+    }
     // Handle Double properties
     when (property) {
       "video-params/aspect" -> {
@@ -1812,7 +1859,7 @@ class PlayerActivity :
           return@launch
         }
 
-        // Skip fetching for local proxy URLs (SMB/WebDAV/FTP files)
+        // Skip fetching for local/protocol proxy URLs
         // These already have correct filename from intent extras
         val host = uri.host?.lowercase()
         if (host == "127.0.0.1" || host == "localhost" || host == "0.0.0.0") {
@@ -1985,6 +2032,10 @@ class PlayerActivity :
     val currentDuration = (MPVLib.getPropertyInt("duration")?.takeIf { it > 0 } ?: (viewModel.duration ?: 0)).coerceAtLeast(0)
     val speed = MPVLib.getPropertyDouble("speed") ?: DEFAULT_PLAYBACK_SPEED
     val videoZoom = MPVLib.getPropertyDouble("video-zoom")?.toFloat() ?: 0f
+    val videoPanX = MPVLib.getPropertyDouble("video-pan-x")?.toFloat() ?: 0f
+    val videoPanY = MPVLib.getPropertyDouble("video-pan-y")?.toFloat() ?: 0f
+    val videoAspectOverride = MPVLib.getPropertyDouble("video-aspect-override")?.toFloat() ?: -1f
+    val videoPanscan = MPVLib.getPropertyDouble("panscan")?.toFloat() ?: 0f
     val currentSid = player.sid
     val currentSecondarySid = player.secondarySid
     val (effectiveSid, effectiveSecondarySid) = if (currentSid <= 0 && currentSecondarySid > 0) {
@@ -2038,6 +2089,10 @@ class PlayerActivity :
             lastPosition = lastPosition,
             playbackSpeed = speed,
             videoZoom = videoZoom,
+            videoPanX = videoPanX,
+            videoPanY = videoPanY,
+            videoAspectOverride = videoAspectOverride,
+            videoPanscan = videoPanscan,
             sid = effectiveSid,
             secondarySid = effectiveSecondarySid,
             subDelay = subDelay,
@@ -2140,7 +2195,12 @@ class PlayerActivity :
 
     // Restore video zoom from saved state
     MPVLib.setPropertyDouble("video-zoom", state.videoZoom.toDouble())
+    MPVLib.setPropertyDouble("video-pan-x", state.videoPanX.toDouble())
+    MPVLib.setPropertyDouble("video-pan-y", state.videoPanY.toDouble())
+    MPVLib.setPropertyDouble("video-aspect-override", state.videoAspectOverride.toDouble())
+    MPVLib.setPropertyDouble("panscan", state.videoPanscan.toDouble())
     viewModel.setVideoZoom(state.videoZoom)
+    viewModel.setVideoPan(state.videoPanX, state.videoPanY)
 
     if (playerPreferences.savePositionOnQuit.get() && state.lastPosition != 0) {
       MPVLib.setPropertyInt("time-pos", state.lastPosition)
@@ -2403,6 +2463,9 @@ class PlayerActivity :
    */
   private fun enterPipUIMode() {
     window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+    window.attributes = window.attributes.apply {
+      screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
     WindowCompat.setDecorFitsSystemWindows(window, true)
     try {
       windowInsetsController.apply {

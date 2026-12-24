@@ -33,8 +33,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -152,14 +154,19 @@ fun PlaybackSpeedSheet(
            Icon(Icons.Default.Remove, null, modifier = Modifier.size(24.dp))
         }
 
+          val speedSliderState = remember {
+            SliderState(speed, 0, 0.1f..4.0f)
+          }
+          LaunchedEffect(speed) {
+            speedSliderState.value = speed
+          }
           Slider(
-            value = speed,
+            state = speedSliderState,
             onValueChange = {
                 // Snap to nearest 0.05
                val snapped = (it * 20).roundToInt() / 20f
                onSpeedChange(snapped)
             },
-            valueRange = 0.1f..4.0f,
             modifier = Modifier.weight(1f)
           )
           

@@ -3,6 +3,7 @@ package app.marlboroadvance.mpvex.ui.player
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -51,6 +52,7 @@ import org.koin.core.component.inject
 import java.io.File
 import androidx.documentfile.provider.DocumentFile
 import app.marlboroadvance.mpvex.preferences.AdvancedPreferences
+import app.marlboroadvance.mpvex.domain.thumbnail.ThumbnailRepository
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 
@@ -86,6 +88,7 @@ class PlayerViewModel(
   private val audioPreferences: AudioPreferences by inject()
   private val subtitlesPreferences: SubtitlesPreferences by inject()
   private val advancedPreferences: AdvancedPreferences by inject()
+  private val thumbnailRepository: ThumbnailRepository by inject()
   private val json: Json by inject()
   private val playbackStateDao: app.marlboroadvance.mpvex.database.dao.PlaybackStateDao by inject()
 
@@ -324,6 +327,7 @@ class PlayerViewModel(
   // Seek coalescing for smooth performance
   private var pendingSeekOffset: Int = 0
   private var seekCoalesceJob: Job? = null
+  private var seekPreviewJob: Job? = null
 
   private companion object {
     const val TAG = "PlayerViewModel"
@@ -789,7 +793,10 @@ class PlayerViewModel(
 
   fun seekTo(position: Int) {
     viewModelScope.launch(Dispatchers.IO) {
+      seekPreviewJob?.cancel()
+      seekPreviewJob = null
       val maxDuration = MPVLib.getPropertyInt("duration") ?: 0
+      if (maxDuration <= 0) return@launch
       var clampedPosition = position.coerceIn(0, maxDuration)
 
       // Clamp within AB loop if active
@@ -812,6 +819,48 @@ class PlayerViewModel(
       val seekMode = if (shouldUsePreciseSeeking) "absolute+exact" else "absolute+keyframes"
       MPVLib.command("seek", clampedPosition.toString(), seekMode)
     }
+  }
+
+  fun seekToForPreview(position: Int) {
+    seekPreviewJob?.cancel()
+    seekPreviewJob =
+      viewModelScope.launch(Dispatchers.IO) {
+      delay(16)
+      val maxDuration = MPVLib.getPropertyInt("duration") ?: 0
+      if (maxDuration <= 0) return@launch
+      var clampedPosition = position.coerceIn(0, maxDuration)
+
+      val loopA = _abLoopA.value
+      val loopB = _abLoopB.value
+      if (loopA != null && loopB != null) {
+        val min = minOf(loopA.toInt(), loopB.toInt())
+        val max = maxOf(loopA.toInt(), loopB.toInt())
+        clampedPosition = clampedPosition.coerceIn(min, max)
+      }
+
+      MPVLib.command("seek", clampedPosition.toString(), "absolute+keyframes")
+    }
+  }
+
+  suspend fun getSeekFrameThumbnail(positionSeconds: Int): Bitmap? {
+    val path = MPVLib.getPropertyString("path") ?: return null
+    val localPath =
+      if (path.startsWith("file://")) {
+        runCatching { Uri.parse(path).path }.getOrNull() ?: path
+      } else {
+        path
+      }
+    if (localPath.startsWith("http://") ||
+      localPath.startsWith("https://") ||
+      localPath.startsWith("rtmp://") ||
+      localPath.startsWith("rtsp://")
+    ) return null
+    return thumbnailRepository.getSeekFrameThumbnail(
+      localPath = localPath,
+      positionSeconds = positionSeconds,
+      widthPx = 192,
+      heightPx = 108,
+    )
   }
 
   private fun coalesceSeek(offset: Int) {

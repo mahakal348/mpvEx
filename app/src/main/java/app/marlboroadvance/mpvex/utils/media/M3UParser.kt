@@ -112,6 +112,7 @@ object M3UParser {
       lines.firstOrNull()?.startsWith("#EXTM3U") == true
       
       val items = mutableListOf<M3UPlaylistItem>()
+      val seenMediaUrls = linkedSetOf<String>()
       var currentTitle: String? = null
       var currentDuration: Int = -1
       var currentTvgLogo: String? = null
@@ -167,15 +168,17 @@ object M3UParser {
             // Generate a title if none was provided
             val title = currentTitle ?: extractTitleFromUrl(mediaUrl)
             
-            items.add(
-              M3UPlaylistItem(
-                url = mediaUrl,
-                title = title,
-                duration = currentDuration,
-                tvgLogo = currentTvgLogo,
-                groupTitle = currentGroupTitle
+            if (seenMediaUrls.add(mediaUrl)) {
+              items.add(
+                M3UPlaylistItem(
+                  url = mediaUrl,
+                  title = title,
+                  duration = currentDuration,
+                  tvgLogo = currentTvgLogo,
+                  groupTitle = currentGroupTitle
+                )
               )
-            )
+            }
             
             // Reset current info for next entry
             currentTitle = null
