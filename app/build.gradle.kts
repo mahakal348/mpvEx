@@ -177,6 +177,24 @@ room {
   schemaDirectory("$projectDir/schemas")
 }
 
+configurations.configureEach {
+  resolutionStrategy.force(
+    "androidx.compose.animation:animation:1.11.0",
+    "androidx.compose.animation:animation-core:1.11.0",
+    "androidx.compose.animation:animation-graphics-android:1.11.0",
+    "androidx.compose.foundation:foundation:1.11.0",
+    "androidx.compose.foundation:foundation-layout:1.11.0",
+    "androidx.compose.runtime:runtime:1.11.0",
+    "androidx.compose.runtime:runtime-saveable:1.11.0",
+    "androidx.compose.ui:ui:1.11.0",
+    "androidx.compose.ui:ui-geometry:1.11.0",
+    "androidx.compose.ui:ui-graphics:1.11.0",
+    "androidx.compose.ui:ui-text:1.11.0",
+    "androidx.compose.ui:ui-unit:1.11.0",
+    "androidx.compose.ui:ui-util:1.11.0",
+  )
+}
+
 dependencies {
   implementation(libs.androidx.activity.compose)
   implementation(platform(libs.androidx.compose.bom))
