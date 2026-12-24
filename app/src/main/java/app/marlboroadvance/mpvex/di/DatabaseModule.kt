@@ -280,10 +280,10 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
       throw e
     }
   }
+}
 
-  val MIGRATION_6_7 = object : Migration(6, 7) {
-    override fun migrate(db: SupportSQLiteDatabase) = Unit
-  }
+val MIGRATION_6_7 = object : Migration(6, 7) {
+  override fun migrate(db: SupportSQLiteDatabase) = Unit
 }
 
 /**
@@ -356,6 +356,10 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
             `lastPosition` INTEGER NOT NULL,
             `playbackSpeed` REAL NOT NULL,
             `videoZoom` REAL NOT NULL DEFAULT 0.0,
+            `videoPanX` REAL NOT NULL DEFAULT 0.0,
+            `videoPanY` REAL NOT NULL DEFAULT 0.0,
+            `videoAspectOverride` REAL NOT NULL DEFAULT -1.0,
+            `videoPanscan` REAL NOT NULL DEFAULT 0.0,
             `sid` INTEGER NOT NULL,
             `secondarySid` INTEGER NOT NULL DEFAULT -1,
             `subDelay` INTEGER NOT NULL,
@@ -377,9 +381,9 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
             """
             INSERT INTO `PlaybackStateEntity_new` 
             (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `videoPanX`, `videoPanY`,
-             `videoAspectOverride`, `sid`, `secondarySid`, `subDelay`, `subSpeed`, `aid`, `audioDelay`,
+             `videoAspectOverride`, `videoPanscan`, `sid`, `secondarySid`, `subDelay`, `subSpeed`, `aid`, `audioDelay`,
              `timeRemaining`, `externalSubtitles`, `hasBeenWatched`)
-            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, 0.0, 0.0, -1.0,
+            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, 0.0, 0.0, -1.0, 0.0,
                    `sid`, `secondarySid`, `subDelay`, `subSpeed`, `aid`, `audioDelay`,
                    `timeRemaining`, `externalSubtitles`, `hasBeenWatched`
             FROM `PlaybackStateEntity`
@@ -391,9 +395,9 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
             """
             INSERT INTO `PlaybackStateEntity_new` 
             (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `videoPanX`, `videoPanY`,
-             `videoAspectOverride`, `sid`, `secondarySid`,
+             `videoAspectOverride`, `videoPanscan`, `sid`, `secondarySid`,
              `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`, `hasBeenWatched`)
-            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, 0.0, 0.0, -1.0, `sid`, `secondarySid`,
+            SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, 0.0, 0.0, -1.0, 0.0, `sid`, `secondarySid`,
                    `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`, 0
             FROM `PlaybackStateEntity`
             """.trimIndent()
@@ -404,11 +408,11 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
             """
             INSERT INTO `PlaybackStateEntity_new` 
             (`mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `videoPanX`, `videoPanY`,
-             `videoAspectOverride`, `sid`, `secondarySid`,
+             `videoAspectOverride`, `videoPanscan`, `sid`, `secondarySid`,
              `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`, `hasBeenWatched`)
             SELECT `mediaTitle`, `lastPosition`, `playbackSpeed`, 
                    COALESCE(`videoZoom`, 0.0), 
-                  0.0, 0.0, -1.0,
+                  0.0, 0.0, -1.0, 0.0,
                    `sid`, 
                    COALESCE(`secondarySid`, -1), 
                    `subDelay`, `subSpeed`, `aid`, `audioDelay`, 
@@ -470,7 +474,7 @@ val DatabaseModule =
       Room
         .databaseBuilder(context, MpvExDatabase::class.java, "mpvex.db")
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
         .fallbackToDestructiveMigration(true) // Fallback if migration fails (last resort)
         .build()
     }

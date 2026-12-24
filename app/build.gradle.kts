@@ -184,6 +184,8 @@ configurations.configureEach {
     "androidx.compose.animation:animation-graphics-android:1.11.0",
     "androidx.compose.foundation:foundation:1.11.0",
     "androidx.compose.foundation:foundation-layout:1.11.0",
+    "androidx.compose.material:material:1.11.0",
+    "androidx.compose.material:material-ripple:1.11.0",
     "androidx.compose.runtime:runtime:1.11.0",
     "androidx.compose.runtime:runtime-saveable:1.11.0",
     "androidx.compose.ui:ui:1.11.0",

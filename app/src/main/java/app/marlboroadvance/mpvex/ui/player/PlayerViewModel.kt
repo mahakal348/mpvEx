@@ -114,6 +114,8 @@ class PlayerViewModel(
 
   private val _preciseDuration = MutableStateFlow(0f)
   val preciseDuration = _preciseDuration.asStateFlow()
+  private var mpvPollingActive = true
+  private var precisePositionPollingJob: Job? = null
 
   // Audio state
   val currentVolume = MutableStateFlow(host.audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
@@ -121,8 +123,8 @@ class PlayerViewModel(
 
   init {
     // Poll precise position only when playing
-    viewModelScope.launch {
-      while (isActive) {
+    precisePositionPollingJob = viewModelScope.launch {
+      while (isActive && mpvPollingActive) {
         val time = MPVLib.getPropertyDouble("time-pos")
         if (time != null) {
           _precisePosition.value = time.toFloat()
@@ -1838,6 +1840,9 @@ class PlayerViewModel(
   }
 
   override fun onCleared() {
+    mpvPollingActive = false
+    precisePositionPollingJob?.cancel()
+    precisePositionPollingJob = null
     super.onCleared()
   }
 }

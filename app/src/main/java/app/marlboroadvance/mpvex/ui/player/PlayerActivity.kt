@@ -575,6 +575,7 @@ class PlayerActivity :
 
     runCatching {
       // OPTIMIZATION: Prevent any further UI updates or callbacks
+      val wasReady = isReady
       isReady = false
 
       // Only stop the service if we're not doing manual background playback
@@ -587,22 +588,11 @@ class PlayerActivity :
         mediaPlaybackService = null
       }
 
-      // Wait for any pending save operation to complete before destroying MPV
-      // This prevents the race condition where the save coroutine tries to access
-      // MPV properties after MPVLib.destroy() has been called
-      savePlaybackStateJob?.let { job ->
-        Log.d(TAG, "Waiting for save playback state job to complete...")
-        runCatching {
-          // Use runBlocking to ensure we wait for the job to finish
-          // This is safe here as onDestroy is already on the main thread
-          kotlinx.coroutines.runBlocking {
-            job.join()
-          }
-        }
-        Log.d(TAG, "Save playback state job completed")
-      }
+      // Capture the final state before native teardown. The save block uses these
+      // captured values and never performs MPV property reads after scheduling.
+      saveVideoPlaybackState(fileName)
 
-      cleanupMPV()
+      cleanupMPV(wasReady)
       cleanupAudio()
       cleanupReceivers()
       releaseMediaSession()
@@ -613,7 +603,7 @@ class PlayerActivity :
     super.onDestroy()
   }
 
-  private fun cleanupMPV() {
+  private fun cleanupMPV(wasReady: Boolean = isReady) {
     if (!mpvInitialized) return
 
     player.isExiting = true
@@ -627,7 +617,7 @@ class PlayerActivity :
     runCatching {
       MPVLib.removeObserver(playerObserver)
 
-      if (isReady) {
+      if (wasReady) {
         // Pause playback first to reduce thread activity
         MPVLib.setPropertyBoolean("pause", true)
         MPVLib.command("stop")
