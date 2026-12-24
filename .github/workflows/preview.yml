@@ -36,7 +36,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-37 build-tools;37.0.0
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -86,7 +86,7 @@ jobs:
           while IFS= read -r -d '' apk; do
             signed_apk="${apk/-unsigned/}"
           
-            $ANDROID_HOME/build-tools/37.0.0/apksigner sign \
+            $ANDROID_HOME/build-tools/36.0.0/apksigner sign \
               --ks release.keystore \
               --ks-key-alias "$KEY_ALIAS" \
               --ks-pass "pass:$STORE_PASSWORD" \
@@ -94,7 +94,7 @@ jobs:
               --out "$signed_apk" \
               "$apk"
           
-            $ANDROID_HOME/build-tools/37.0.0/apksigner verify "$signed_apk"
+            $ANDROID_HOME/build-tools/36.0.0/apksigner verify "$signed_apk"
             rm "$apk"
           done < <(find "$PREVIEW_DIR" -name "app-standard-*-preview-unsigned.apk" -type f -print0)
           
