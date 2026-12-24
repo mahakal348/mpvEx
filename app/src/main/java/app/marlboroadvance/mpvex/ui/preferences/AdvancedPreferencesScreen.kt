@@ -200,7 +200,7 @@ object AdvancedPreferencesScreen : Screen {
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      PreferenceThemeContent {
         val locationPicker =
           rememberLauncherForActivityResult(
             OpenDocumentTreeContract(),

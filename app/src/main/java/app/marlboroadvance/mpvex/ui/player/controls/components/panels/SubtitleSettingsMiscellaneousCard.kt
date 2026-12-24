@@ -33,7 +33,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.components.sheets.toFixed
 import app.marlboroadvance.mpvex.ui.player.controls.panelCardsColors
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import `is`.xyz.mpv.MPVLib
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import app.marlboroadvance.mpvex.ui.preferences.PreferenceThemeContent
 import me.zhanghai.compose.preference.SwitchPreference
 import org.koin.compose.koinInject
 
@@ -53,7 +53,7 @@ fun SubtitlesMiscellaneousCard(modifier: Modifier = Modifier) {
     modifier.widthIn(max = CARDS_MAX_WIDTH),
     colors = panelCardsColors(),
   ) {
-    ProvidePreferenceLocals {
+    PreferenceThemeContent {
       Column {
         var overrideAssSubs by remember {
           mutableStateOf(MPVLib.getPropertyString("sub-ass-override") == "force")

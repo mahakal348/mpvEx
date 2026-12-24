@@ -29,7 +29,7 @@ import app.marlboroadvance.mpvex.ui.player.controls.panelCardsColors
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import `is`.xyz.mpv.MPVLib
 import me.zhanghai.compose.preference.FooterPreference
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import app.marlboroadvance.mpvex.ui.preferences.PreferenceThemeContent
 import org.koin.compose.koinInject
 
 @Composable
@@ -51,7 +51,7 @@ fun VideoSettingsFiltersCard(modifier: Modifier = Modifier) {
     colors = panelCardsColors(),
     modifier = modifier.widthIn(max = CARDS_MAX_WIDTH),
   ) {
-    ProvidePreferenceLocals {
+    PreferenceThemeContent {
       Column {
         TextButton(
           onClick = {

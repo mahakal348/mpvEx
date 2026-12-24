@@ -85,7 +85,7 @@ object AppearancePreferencesScreen : Screen {
                 )
             },
         ) { padding ->
-            ProvidePreferenceLocals {
+            PreferenceThemeContent {
                 LazyColumn(
                     modifier =
                     Modifier

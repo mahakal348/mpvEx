@@ -198,7 +198,7 @@ data class ControlLayoutEditorScreen(
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      PreferenceThemeContent {
         val gridState = rememberLazyGridState()
         val reorderableState = rememberReorderableLazyGridState(gridState) { from, to ->
             val fromKey = from.key as? PlayerButton

@@ -112,7 +112,9 @@ val scope = rememberCoroutineScope()
           style = MaterialTheme.typography.headlineMedium,
         )
         Row(
+          modifier = Modifier.width(240.dp),
           verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.End,
         ) {
           var isSleepTimerDialogShown by remember { mutableStateOf(false) }
           TextButton(onClick = { isSleepTimerDialogShown = true }) {
@@ -141,80 +143,86 @@ val scope = rememberCoroutineScope()
               }
             }
           }
-
-          val activeFormat = liveStatsTick.let {
-            val transfer = MPVLib.getPropertyString("video-params/color-transfer") ?: ""
-            val codec = MPVLib.getPropertyString("video-format")
-              ?: MPVLib.getPropertyString("video-codec")
-              ?: ""
-            when {
-              codec.contains("dolby", ignoreCase = true) ||
-                codec.contains("dovi", ignoreCase = true) -> "Dolby Vision"
-              transfer.contains("hlg", ignoreCase = true) -> "HLG"
-              transfer.contains("st2084", ignoreCase = true) ||
-                transfer.contains("pq", ignoreCase = true) -> "HDR10"
-              else -> "SDR"
-            }
-          }
-          val width = MPVLib.getPropertyInt("video-params/w") ?: 0
-          val height = MPVLib.getPropertyInt("video-params/h") ?: 0
-          val fps = MPVLib.getPropertyDouble("estimated-vf-fps") ?: 0.0
-          val dropped = MPVLib.getPropertyInt("frame-drop-count") ?: 0
-          val decoder = MPVLib.getPropertyString("hwdec-current") ?: "software"
-          val codec = MPVLib.getPropertyString("video-codec")
-            ?: MPVLib.getPropertyString("video-format")
-            ?: "unknown"
-          val cacheDuration = MPVLib.getPropertyDouble("demuxer-cache-duration") ?: 0.0
-
-          Text(
-            text = "Active format",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-          )
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(activeFormat, style = MaterialTheme.typography.bodyLarge)
-            FilterChip(
-              selected = forceSdr,
-              enabled = activeFormat != "SDR",
-              onClick = {
-                forceSdr = !forceSdr
-                MPVLib.setPropertyString("tone-mapping", if (forceSdr) "clip" else "auto")
-              },
-              label = { Text(if (forceSdr) "SDR forced" else "Tone-map to SDR") },
-            )
-          }
-
-          Text(
-            text = "Live playback stats",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-          )
-          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Format: $activeFormat")
-            Text("Codec: $codec")
-            Text("Decoder: $decoder")
-            Text("Resolution: ${if (width > 0 && height > 0) "${width}x${height}" else "unknown"}")
-            Text("FPS: ${"%.2f".format(fps)}")
-            Text("Dropped frames: $dropped")
-            Text("Buffer: ${"%.2f".format(cacheDuration)} s")
-          }
-
-          TextButton(onClick = onEnterFiltersPanel) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-            ) {
-              Icon(imageVector = Icons.Default.Tune, contentDescription = null)
-              Text(text = stringResource(id = R.string.player_sheets_filters_title))
-            }
-          }
         }
       }
 
+      val activeFormat = liveStatsTick.let {
+        val transfer = MPVLib.getPropertyString("video-params/color-transfer") ?: ""
+        val codec = MPVLib.getPropertyString("video-format")
+          ?: MPVLib.getPropertyString("video-codec")
+          ?: ""
+        when {
+          codec.contains("dolby", ignoreCase = true) ||
+            codec.contains("dovi", ignoreCase = true) -> "Dolby Vision"
+          transfer.contains("hlg", ignoreCase = true) -> "HLG"
+          transfer.contains("st2084", ignoreCase = true) ||
+            transfer.contains("pq", ignoreCase = true) -> "HDR10"
+          else -> "SDR"
+        }
+      }
+      val width = MPVLib.getPropertyInt("video-params/w") ?: 0
+      val height = MPVLib.getPropertyInt("video-params/h") ?: 0
+      val fps = MPVLib.getPropertyDouble("estimated-vf-fps") ?: 0.0
+      val dropped = MPVLib.getPropertyInt("frame-drop-count") ?: 0
+      val decoder = MPVLib.getPropertyString("hwdec-current") ?: "software"
+      val codec = MPVLib.getPropertyString("video-codec")
+        ?: MPVLib.getPropertyString("video-format")
+        ?: "unknown"
+      val cacheDuration = MPVLib.getPropertyDouble("demuxer-cache-duration") ?: 0.0
+
+      Text(
+        text = "Active format",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(activeFormat, style = MaterialTheme.typography.bodyLarge)
+        FilterChip(
+          selected = forceSdr,
+          enabled = activeFormat != "SDR",
+          onClick = {
+            forceSdr = !forceSdr
+            MPVLib.setPropertyString("tone-mapping", if (forceSdr) "clip" else "auto")
+          },
+          label = { Text(if (forceSdr) "SDR forced" else "Tone-map to SDR") },
+        )
+      }
+
+      Text(
+        text = "Live playback stats",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text("Format: $activeFormat")
+        Text("Codec: $codec")
+        Text("Decoder: $decoder")
+        Text("Resolution: ${if (width > 0 && height > 0) "${width}x${height}" else "unknown"}")
+        Text("FPS: ${"%.2f".format(fps)}")
+        Text("Dropped frames: $dropped")
+        Text("Buffer: ${"%.2f".format(cacheDuration)} s")
+      }
+
+      TextButton(
+        onClick = onEnterFiltersPanel,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+        ) {
+          Icon(imageVector = Icons.Default.Tune, contentDescription = null)
+          Text(text = stringResource(id = R.string.player_sheets_filters_title))
+        }
+      }
 
       Text(
         text = stringResource(R.string.player_sheets_stats_page_title),

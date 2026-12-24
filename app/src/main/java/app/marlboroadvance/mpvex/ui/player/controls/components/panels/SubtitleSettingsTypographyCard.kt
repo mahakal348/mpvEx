@@ -59,8 +59,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.zhanghai.compose.preference.ListPreference
 import me.zhanghai.compose.preference.ListPreferenceType
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.preferenceTheme
+import app.marlboroadvance.mpvex.ui.preferences.PreferenceThemeContent
 import org.koin.compose.koinInject
 
 @SuppressLint("MutableCollectionMutableState")
@@ -224,7 +224,7 @@ fun SubtitleSettingsTypographyCard(modifier: Modifier = Modifier) {
       ) {
         Icon(Icons.Default.FormatSize, null)
       }
-      ProvidePreferenceLocals(
+      PreferenceThemeContent(
         theme = preferenceTheme(iconContainerMinWidth = 64.dp),
       ) {
         ListPreference(

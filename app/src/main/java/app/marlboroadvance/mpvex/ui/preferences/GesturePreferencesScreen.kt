@@ -83,7 +83,7 @@ object GesturePreferencesScreen : Screen {
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      PreferenceThemeContent {
         LazyColumn(
           modifier =
             Modifier

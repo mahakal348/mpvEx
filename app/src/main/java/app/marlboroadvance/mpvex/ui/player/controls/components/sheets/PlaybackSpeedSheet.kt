@@ -59,7 +59,7 @@ import app.marlboroadvance.mpvex.presentation.components.PlayerSheet
 import app.marlboroadvance.mpvex.presentation.components.SliderItem
 import app.marlboroadvance.mpvex.ui.theme.spacing
 import `is`.xyz.mpv.MPVLib
-import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import app.marlboroadvance.mpvex.ui.preferences.PreferenceThemeContent
 import me.zhanghai.compose.preference.SwitchPreference
 import org.koin.compose.koinInject
 import app.marlboroadvance.mpvex.presentation.components.RepeatingIconButton
@@ -240,7 +240,7 @@ fun PlaybackSpeedSheet(
             }
       }
 
-      ProvidePreferenceLocals {
+      PreferenceThemeContent {
         val audioPreferences = koinInject<AudioPreferences>()
         
         // Audio Pitch Correction

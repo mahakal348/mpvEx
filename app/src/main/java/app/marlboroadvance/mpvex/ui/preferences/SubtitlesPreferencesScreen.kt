@@ -101,7 +101,7 @@ object SubtitlesPreferencesScreen : Screen {
         )
       },
     ) { padding ->
-      ProvidePreferenceLocals {
+      PreferenceThemeContent {
         val fontsFolder by preferences.fontsFolder.collectAsState()
         var availableFonts by remember { mutableStateOf<List<String>>(emptyList()) }
         var customFontEntries by remember { mutableStateOf<List<CustomFontEntry>>(emptyList()) }
