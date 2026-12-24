@@ -121,7 +121,8 @@ class UpdateManager(
         val response = client.newCall(request).execute()
         if (!response.isSuccessful) throw IOException("Unexpected code $response")
 
-        val responseBody = response.body.string()
+        val responseBody = response.body?.string()
+            ?: throw IOException("Empty response body")
         if (responseBody.isEmpty()) throw IOException("Empty body")
         json.decodeFromString<Release>(responseBody)
     }
@@ -202,6 +203,7 @@ class UpdateManager(
         if (!response.isSuccessful) throw IOException("Unexpected code $response")
 
         val body = response.body
+            ?: throw IOException("Empty response body")
         val contentLength = body.contentLength()
         val inputStream = body.byteStream()
         val outputStream = FileOutputStream(destination)

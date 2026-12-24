@@ -281,18 +281,9 @@ private fun FrameNavigationCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
       ) {
-        val frameSliderState = remember {
-          SliderState(
-            animatedProgress.coerceIn(0f, 1f),
-            0,
-            0f..1f,
-          )
-        }
-        LaunchedEffect(animatedProgress) {
-          frameSliderState.value = animatedProgress.coerceIn(0f, 1f)
-        }
         Slider(
-          state = frameSliderState,
+          value = animatedProgress.coerceIn(0f, 1f),
+          valueRange = 0f..1f,
           onValueChange = { newValue ->
             if (!isSeeking) isSeeking = true
             userSliderPosition = newValue.coerceIn(0f, 1f)

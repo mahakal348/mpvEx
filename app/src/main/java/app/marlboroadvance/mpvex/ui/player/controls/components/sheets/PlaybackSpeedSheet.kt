@@ -154,19 +154,14 @@ fun PlaybackSpeedSheet(
            Icon(Icons.Default.Remove, null, modifier = Modifier.size(24.dp))
         }
 
-          val speedSliderState = remember {
-            SliderState(speed, 0, 0.1f..4.0f)
-          }
-          LaunchedEffect(speed) {
-            speedSliderState.value = speed
-          }
           Slider(
-            state = speedSliderState,
-            onValueChange = {
+            value = speed,
+            onValueChange = { newValue ->
                 // Snap to nearest 0.05
-               val snapped = (it * 20).roundToInt() / 20f
+               val snapped = (newValue * 20).roundToInt() / 20f
                onSpeedChange(snapped)
             },
+            valueRange = 0.1f..4.0f,
             modifier = Modifier.weight(1f)
           )
           

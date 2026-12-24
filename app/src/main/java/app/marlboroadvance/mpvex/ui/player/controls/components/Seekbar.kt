@@ -632,24 +632,14 @@ fun StandardSeekbar(
     val thumbHeight = if (isThick) 16.dp else 24.dp
     val thumbShape = if (isThick) RoundedCornerShape(thumbWidth / 2) else CircleShape
 
-    val sliderState = remember {
-        SliderState(
-            position,
-            0,
-            0f..duration.coerceAtLeast(0.1f),
-        )
-    }
-    LaunchedEffect(position, duration) {
-        sliderState.value = position
-    }
-
     Slider(
-        state = sliderState,
+        value = position,
         onValueChange = onSeek,
         onValueChangeFinished = onSeekFinished,
+        valueRange = 0f..duration.coerceAtLeast(0.1f),
         modifier = Modifier.fillMaxWidth(),
         interactionSource = interactionSource,
-        track = { sliderState ->
+        track = { sliderState: SliderState ->
             val disabledAlpha = 0.3f
 
             Canvas(
@@ -657,8 +647,8 @@ fun StandardSeekbar(
                     .fillMaxWidth()
                     .height(trackHeightDp),
             ) {
-                val min = sliderState.trackRange.start
-                val max = sliderState.trackRange.endInclusive
+                val min = 0f
+                val max = duration.coerceAtLeast(0.1f)
                 val range = (max - min).takeIf { it > 0f } ?: 1f
 
                 val playedFraction = ((sliderState.value - min) / range).coerceIn(0f, 1f)
