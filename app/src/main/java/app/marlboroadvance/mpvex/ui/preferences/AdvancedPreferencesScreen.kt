@@ -177,6 +177,7 @@ object AdvancedPreferencesScreen : Screen {
       )
     }
 
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -667,6 +668,7 @@ object AdvancedPreferencesScreen : Screen {
             }
           }
         }
+      }
       }
     }
   }

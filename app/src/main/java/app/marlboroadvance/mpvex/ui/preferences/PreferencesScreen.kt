@@ -49,6 +49,7 @@ object PreferencesScreen : Screen {
   @Composable
   override fun Content() {
     val backstack = LocalBackStack.current
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -354,6 +355,7 @@ object PreferencesScreen : Screen {
               )
             }
           }
+        }
         }
       }
     }

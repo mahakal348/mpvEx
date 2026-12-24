@@ -76,6 +76,7 @@ object SubtitlesPreferencesScreen : Screen {
     val preferences = koinInject<SubtitlesPreferences>()
     val fileManager = koinInject<FileManager>()
 
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -328,6 +329,7 @@ object SubtitlesPreferencesScreen : Screen {
                         )
                       }
                     }
+                  }
                   }
                 }
               }

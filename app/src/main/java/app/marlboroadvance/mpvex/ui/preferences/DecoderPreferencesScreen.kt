@@ -43,7 +43,6 @@ import app.marlboroadvance.mpvex.presentation.Screen
 import app.marlboroadvance.mpvex.ui.player.Debanding
 import app.marlboroadvance.mpvex.ui.player.MPVProfile
 import app.marlboroadvance.mpvex.ui.utils.LocalBackStack
-import app.marlboroadvance.mpvex.ui.preferences.VulkanUtils
 import `is`.xyz.mpv.MPVLib
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.ListPreference
@@ -61,6 +60,7 @@ object DecoderPreferencesScreen : Screen {
     val context = LocalContext.current
     val isVulkanSupported = remember { VulkanUtils.isVulkanSupported(context) }
     var showGpuNextWarning by remember { mutableStateOf(false) }
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -366,5 +366,6 @@ object VulkanUtils {
             Log.e(TAG, "Error checking Vulkan support", e)
             return false
         }
+    }
     }
 }

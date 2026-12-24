@@ -98,6 +98,7 @@ object PlayerControlsPreferencesScreen : Screen {
       appearancePrefs.parseButtons(portraitBottomState, mutableSetOf())
     }
 
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -325,6 +326,7 @@ object PlayerControlsPreferencesScreen : Screen {
               )
             }
           }
+        }
         }
       }
     }

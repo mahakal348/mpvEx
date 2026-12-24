@@ -42,6 +42,7 @@ object PlayerPreferencesScreen : Screen {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
     val preferences = koinInject<PlayerPreferences>()
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -423,6 +424,7 @@ object PlayerPreferencesScreen : Screen {
               )
             }
           }
+        }
         }
       }
     }

@@ -60,6 +60,7 @@ object GesturePreferencesScreen : Screen {
     var showCustomSeekDialog by remember { mutableStateOf(false) }
     var customSeekValue by remember { mutableStateOf("") }
 
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -394,6 +395,7 @@ object GesturePreferencesScreen : Screen {
           // View Section removed - "Tap thumbnail to select" moved to Appearance Preferences
         }
       }
+    }
     }
   }
 }

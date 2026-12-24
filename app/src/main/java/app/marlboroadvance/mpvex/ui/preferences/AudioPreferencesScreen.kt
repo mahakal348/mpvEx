@@ -45,6 +45,7 @@ object AudioPreferencesScreen : Screen {
     val backstack = LocalBackStack.current
     val preferences = koinInject<AudioPreferences>()
 
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         TopAppBar(
@@ -186,6 +187,7 @@ object AudioPreferencesScreen : Screen {
           )
             }
           }
+        }
         }
       }
     }

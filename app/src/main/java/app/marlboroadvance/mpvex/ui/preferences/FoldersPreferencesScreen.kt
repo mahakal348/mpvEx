@@ -82,6 +82,7 @@ object FoldersPreferencesScreen : Screen {
 
     val blacklistedFoldersList = remember(blacklistedFolders) { blacklistedFolders.toList() }
 
+    PreferenceThemeContent {
     Scaffold(
       topBar = {
         BrowserTopBar(
@@ -260,6 +261,7 @@ object FoldersPreferencesScreen : Screen {
           }
         },
       )
+    }
     }
   }
 }

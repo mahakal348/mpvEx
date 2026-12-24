@@ -62,6 +62,7 @@ object AppearancePreferencesScreen : Screen {
             DarkMode.System -> systemDarkTheme
         }
 
+        PreferenceThemeContent {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -266,6 +267,7 @@ object AppearancePreferencesScreen : Screen {
 
                 }
             }
+        }
         }
     }
 }
